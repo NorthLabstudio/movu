@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const Usuario = require('../models/usuario');
 const router = express.Router();
+const crypto = require('crypto');
 
 // REGISTRO
 router.post('/registro', async (req, res) => {
@@ -231,5 +232,150 @@ router.put('/perfil', async (req, res) => {
   }
 });
 
+
+// SOLICITAR RESTABLECIMIENTO DE CONTRASEÑA
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        mensaje: 'Debes ingresar tu correo electrónico.'
+      });
+    }
+
+    const correo = email.trim().toLowerCase();
+    const usuario = await Usuario.findOne({ email: correo });
+
+    // Respuesta genérica para no revelar si una cuenta existe.
+    if (!usuario || !usuario.activo) {
+      return res.json({
+        mensaje: 'Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.'
+      });
+    }
+
+    // Generar token seguro.
+    const token = crypto.randomBytes(32).toString('hex');
+
+    // Guardar únicamente el hash del token.
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    usuario.resetPasswordToken = tokenHash;
+    usuario.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+    await usuario.save();
+
+    // Construir enlace de recuperación.
+    const resetUrl = new URL(
+      '/reset-password.html',
+      process.env.FRONTEND_URL
+    );
+
+    resetUrl.searchParams.set('token', token);
+
+    // Enviar correo mediante EmailJS desde el backend.
+    try {
+      const emailjsModule = await import('@emailjs/nodejs');
+      const emailjs = emailjsModule.default ?? emailjsModule;
+
+      await emailjs.send(
+        process.env.EMAILJS_SERVICE_ID,
+        process.env.EMAILJS_TEMPLATE_ID,
+        {
+          nombre: usuario.nombre,
+          email: usuario.email,
+          reset_link: resetUrl.toString()
+        },
+        {
+          publicKey: process.env.EMAILJS_PUBLIC_KEY,
+          privateKey: process.env.EMAILJS_PRIVATE_KEY
+        }
+      );
+    } catch (emailError) {
+      // Invalidar el token si no se pudo enviar el correo.
+      usuario.resetPasswordToken = null;
+      usuario.resetPasswordExpires = null;
+      await usuario.save();
+
+      console.error('Error enviando correo de recuperación:', emailError);
+      return res.status(500).json({
+        mensaje: 'No se pudo enviar el correo. Inténtalo nuevamente.'
+      });
+    }
+
+    return res.json({
+      mensaje: 'Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.'
+    });
+
+  } catch (error) {
+    console.error('Error en recuperación:', error.message);
+
+    return res.status(500).json({
+      mensaje: 'Ocurrió un error al procesar la solicitud.'
+    });
+  }
+});
+
+
+// RESTABLECER CONTRASEÑA
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { token, contraseña } = req.body;
+
+    if (!token || !contraseña) {
+      return res.status(400).json({
+        mensaje: 'El token y la nueva contraseña son obligatorios.'
+      });
+    }
+
+    if (contraseña.length < 8) {
+      return res.status(400).json({
+        mensaje: 'La contraseña debe tener al menos 8 caracteres.'
+      });
+    }
+
+    // Calcular hash del token recibido.
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    // Buscar usuario con token válido y no expirado.
+    const usuario = await Usuario.findOne({
+      resetPasswordToken: tokenHash,
+      resetPasswordExpires: { $gt: new Date() },
+      activo: true
+    });
+
+    if (!usuario) {
+      return res.status(400).json({
+        mensaje: 'El enlace es inválido o ha expirado. Solicita uno nuevo.'
+      });
+    }
+
+    // Actualizar contraseña.
+    usuario.contraseña = await bcrypt.hash(contraseña, 10);
+
+    // Invalidar el token después de usarlo.
+    usuario.resetPasswordToken = null;
+    usuario.resetPasswordExpires = null;
+
+    await usuario.save();
+
+    return res.json({
+      mensaje: 'Tu contraseña fue actualizada correctamente.'
+    });
+
+  } catch (error) {
+    console.error('Error restableciendo contraseña:', error.message);
+
+    return res.status(500).json({
+      mensaje: 'No se pudo actualizar la contraseña.'
+    });
+  }
+});
 
 module.exports = router;

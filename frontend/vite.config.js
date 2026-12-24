@@ -23,7 +23,9 @@ export default defineConfig(({ mode }) => {
           dashboard: resolve(__dirname, 'dashboard.html'),
           catalogo: resolve(__dirname, 'catalogo.html'),
           profile: resolve(__dirname, 'profile.html'),
-          admin: resolve(__dirname, 'admin/admin.html')
+          admin: resolve(__dirname, 'admin/admin.html'),
+          forgotPassword: resolve(__dirname, 'forgot-password.html'),
+          resetPassword: resolve(__dirname, 'reset-password.html')
         }
       }
     }

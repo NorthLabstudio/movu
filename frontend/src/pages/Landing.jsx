@@ -8,12 +8,48 @@ import notificationIcon from '../assets/img/notificacion.png';
 import assistantIcon from '../assets/img/asistente.png';
 import cityImage from '../assets/img/img.png';
 import interfaceImage from '../assets/img/imgsec.png';
+import emailjs from '@emailjs/browser';
+import { useState } from 'react';
 
 function Landing() {
-  const handleContactSubmit = (event) => {
+  const [sending, setSending] = useState(false);
+  const [formMessage, setFormMessage] = useState('');
+
+  const SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
+  const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
+  const PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
+
+  const handleContactSubmit = async (event) => {
     event.preventDefault();
 
-    // The contact form will be connected to the backend in the next step.
+    setSending(true);
+    setFormMessage('');
+
+    const form = event.currentTarget;
+
+    const templateParams = {
+      nombre: form.nombre.value.trim(),
+      email: form.email.value.trim(),
+      mensaje: form.mensaje.value.trim()
+    };
+
+    try {
+      await emailjs.send(
+        SERVICE_ID,
+        TEMPLATE_ID,
+        templateParams,
+        PUBLIC_KEY
+      );
+
+      setFormMessage('¡Tu mensaje fue enviado correctamente!');
+      form.reset();
+
+    } catch (error) {
+      console.error('Error enviando el mensaje:', error);
+      setFormMessage('No pudimos enviar tu mensaje. Inténtalo nuevamente.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -425,47 +461,38 @@ function Landing() {
 
               <h3>Cuéntanos qué piensas.</h3>
 
-              <form
-                id="contact-form"
-                onSubmit={handleContactSubmit}
-              >
+              <form id="contact-form" onSubmit={handleContactSubmit}>
 
-                <div className="form-group">
-                  <label htmlFor="nombre">Nombre</label>
-                  <input
-                    type="text"
-                    id="nombre"
-                    name="nombre"
-                    required
-                    placeholder="¿Cómo te llamas?"
-                  />
-                </div>
+                <input
+                  type="text"
+                  id="nombre"
+                  name="nombre"
+                  placeholder="Nombre"
+                  required
+                />
 
-                <div className="form-group">
-                  <label htmlFor="email">Correo electrónico</label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    required
-                    placeholder="tu@correo.com"
-                  />
-                </div>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  placeholder="Correo electrónico"
+                  required
+                />
 
-                <div className="form-group">
-                  <label htmlFor="mensaje">Mensaje</label>
-                  <textarea
-                    id="mensaje"
-                    name="mensaje"
-                    rows="4"
-                    required
-                    placeholder="Escribe tu mensaje aquí..."
-                  />
-                </div>
+                <textarea
+                  id="mensaje"
+                  name="mensaje"
+                  placeholder="Escribe tu mensaje"
+                  required
+                />
 
-                <button type="submit" id="submit">
-                  Enviar mensaje <span>↗</span>
+                <button type="submit" disabled={sending}>
+                  {sending ? 'Enviando...' : 'Enviar mensaje'}
                 </button>
+
+                {formMessage && (
+                  <p role="status">{formMessage}</p>
+                )}
 
               </form>
 

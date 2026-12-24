@@ -182,7 +182,7 @@ function Login() {
             required
           />
 
-          <a href="#" id="forgot-password">
+          <a href="forgot-password.html" id="forgot-password">
             ¿Olvidaste tu contraseña?
           </a>
 

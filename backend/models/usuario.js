@@ -1,3 +1,4 @@
+
 const mongoose = require('mongoose');
 
 const usuarioEsquema = new mongoose.Schema({
@@ -21,6 +22,7 @@ const usuarioEsquema = new mongoose.Schema({
     type: String,
     required: [true, 'La contraseña es obligatoria']
   },
+
   universidad: {
     type: String,
     trim: true,
@@ -47,13 +49,22 @@ const usuarioEsquema = new mongoose.Schema({
     default: true
   },
 
+  // PASSWORD RECOVERY
+  resetPasswordToken: {
+    type: String,
+    default: null
+  },
+
+  resetPasswordExpires: {
+    type: Date,
+    default: null
+  },
+
   fav: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Ruta'
   }]
 
-
 }, { timestamps: true });
 
 module.exports = mongoose.model('Usuario', usuarioEsquema);
-
