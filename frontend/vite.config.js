@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
   console.log('API URL cargada:', env.VITE_API_URL);
 
   return {
+    root: __dirname,
+
     plugins: [react()],
 
     build: {
